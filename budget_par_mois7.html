@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gestionnaire de dépenses / revenus</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #121212;
+      color: #e0e0e0;
+      margin: 0;
+      padding: 20px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    h1, h2 {
+      color: #f0f0f0;
+    }
+    form, #totaux, #detailsCategories, #moisControls {
+      width: 100%;
+      max-width: 700px;
+      background: #1e1e1e;
+      padding: 15px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      box-sizing: border-box;
+    }
+    label {
+      display: inline-block;
+      margin-top: 10px;
+      margin-bottom: 5px;
+      font-weight: bold;
+    }
+    input, select {
+      width: 100%;
+      padding: 8px;
+      margin-bottom: 10px;
+      background: #2a2a2a;
+      border: 1px solid #444;
+      border-radius: 4px;
+      color: #e0e0e0;
+      box-sizing: border-box;
+    }
+    button {
+      background: #4caf50;
+      color: white;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 1em;
+      margin-top: 10px;
+    }
+    button:hover {
+      background: #45a049;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      background: #2a2a2a;
+      color: #e0e0e0;
+    }
+    th, td {
+      padding: 8px 12px;
+      border-bottom: 1px solid #444;
+      text-align: left;
+    }
+    th {
+      background: #333;
+    }
+    tr.total-row {
+      font-weight: bold;
+      background: #444;
+      color: #ffeb3b;
+    }
+    tr:hover {
+      background: #3a3a3a;
+    }
+    .btn-suppr {
+      background: #e53935;
+      padding: 5px 10px;
+      border-radius: 4px;
+      border: none;
+      color: white;
+      cursor: pointer;
+    }
+    .btn-suppr:hover {
+      background: #c62828;
+    }
+    #moisControls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      max-width: 700px;
+      margin-bottom: 15px;
+    }
+    #moisControls select, #moisControls button {
+      max-width: 200px;
+    }
+
+    /* Style pour le graphique */
+    #graphique {
+      max-width: 600px;
+      max-height: 400px;
+      width: 100%;
+      height: auto;
+      margin: 20px auto 40px auto;
+      display: block;
+      background: #1e1e1e;
+      border-radius: 8px;
+      padding: 10px;
+      box-sizing: border-box;
+    }
+    #typeGraphique {
+      max-width: 200px;
+      margin: 0 auto 10px auto;
+      display: block;
+      background: #2a2a2a;
+      border: 1px solid #444;
+      border-radius: 4px;
+      color: #e0e0e0;
+      padding: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Gestionnaire de dépenses / revenus</h1>
+
+  <form id="formulaire">
+    <label for="date">Date :</label>
+    <input type="date" id="date" required />
+
+    <label for="type">Type :</label>
+    <select id="type" required>
+      <option value="depense">Dépense</option>
+      <option value="revenu">Revenu</option>
+      <option value="epargne">Épargne</option>
+    </select>
+
+    <label for="categorie">Catégorie :</label>
+    <select id="categorie" required></select>
+
+    <label for="montant">Montant (€) :</label>
+    <input type="number" id="montant" min="0.01" step="0.01" required />
+
+    <button type="submit">Ajouter</button>
+  </form>
+
+  <div id="moisControls">
+    <div>
+      <label for="listeMois">Voir mois :</label>
+      <select id="listeMois"></select>
+    </div>
+    <button id="nouveauMoisBtn">Nouveau mois</button>
+  </div>
+
+  <div id="totaux">
+    <h2>Totaux</h2>
+    <p id="totalMois">Total du mois : Dépenses: 0€, Revenus: 0€, Épargne: 0€</p>
+    <p id="totalAnnee">Total de l'année : Dépenses: 0€, Revenus: 0€, Épargne: 0€</p>
+  </div>
+
+  <div id="detailsCategories">
+    <!-- Tableaux détaillés par catégorie ici -->
+  </div>
+
+  <!-- Graphique et choix du type -->
+  <label for="typeGraphique">Choisir le type de graphique :</label>
+  <select id="typeGraphique">
+    <option value="bar">Barres</option>
+    <option value="pie">Camembert</option>
+    <option value="line">Ligne</option>
+  </select>
+
+  <canvas id="graphique"></canvas>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    const depensesCategories = [
+      "Loyer", "Assurance Habitation", "Assurance Voiture", "Internet", "Electricité", "Eau",
+      "Chauffage", "Santé (Mutuelle, médicament,...)", "Abonnement mobile", "Abonnement divers",
+      "Épargne", "Carburant", "Entretiens/Réparation Voiture", "Parking", "Transport en commun",
+      "Activités", "Cinéma", "Restaurant / Nourriture", "Achat immatériel (Steam, applications, etc...)",
+      "Jeu d'argent", "Voyages / Week-end", "Course", "Frais ménagers", "Frais animaux",
+      "Vêtement", "Soins personnels", "Achat en ligne", "Livres / Multimédia", "Autres",
+      "Facture", "Aide parents", "Aide amis", "Frais"
+    ];
+    const revenusCategories = [
+      "Salaire PDZ", "Autre entrée d'argent", "Prime", "Remboursements (Amis)",
+      "Remboursements (Aide Parents)", "Remboursements assurances / mutuelles / Syndicats / ...",
+      "Chômage/Familiale/...", "Cadeaux", "Vente"
+    ];
+    const epargneCategories = [
+      "Épargne"
+    ];
+
+    // Dom elements
+    const form = document.getElementById("formulaire");
+    const dateInput = document.getElementById("date");
+    const typeSelect = document.getElementById("type");
+    const categorieSelect = document.getElementById("categorie");
+    const montantInput = document.getElementById("montant");
+    const listeMoisSelect = document.getElementById("listeMois");
+    const nouveauMoisBtn = document.getElementById("nouveauMoisBtn");
+    const detailsDiv = document.getElementById("detailsCategories");
+    const totalMoisP = document.getElementById("totalMois");
+    const totalAnneeP = document.getElementById("totalAnnee");
+    const typeGraphiqueSelect = document.getElementById("typeGraphique");
+    const ctx = document.getElementById("graphique").getContext("2d");
+
+    let donneesParMois = {};
+    let moisActuel = new Date().toISOString().slice(0,7);
+    let chart = null;
+    let typeGraphique = "bar";
+
+    // Remplit les catégories selon le type choisi
+    function changerCategories() {
+      categorieSelect.innerHTML = "";
+      let cats = [];
+      if (typeSelect.value === "depense") cats = depensesCategories;
+      else if (typeSelect.value === "revenu") cats = revenusCategories;
+      else if (typeSelect.value === "epargne") cats = epargneCategories;
+
+      cats.forEach(cat => {
+        const option = document.createElement("option");
+        option.value = cat;
+        option.textContent = cat;
+        categorieSelect.appendChild(option);
+      });
+    }
+
+    // Sauvegarde les données dans localStorage
+    function sauvegarder() {
+      localStorage.setItem("donneesParMois", JSON.stringify(donneesParMois));
+      localStorage.setItem("moisActuel", moisActuel);
+    }
+
+    // Charge les données depuis localStorage
+    function charger() {
+      const data = localStorage.getItem("donneesParMois");
+      if (data) {
+        donneesParMois = JSON.parse(data);
+      }
+      const mois = localStorage.getItem("moisActuel");
+      if (mois) {
+        moisActuel = mois;
+      }
+    }
+
+    // Affiche la liste des mois dans la sélection
+    function afficherListeMois() {
+      listeMoisSelect.innerHTML = "";
+      const moisArray = Object.keys(donneesParMois).sort();
+      moisArray.forEach(mois => {
+        const option = document.createElement("option");
+        option.value = mois;
+        option.textContent = mois;
+        listeMoisSelect.appendChild(option);
+      });
+      if (!moisArray.includes(moisActuel)) {
+        donneesParMois[moisActuel] = [];
+        sauvegarder();
+        afficherListeMois();
+        listeMoisSelect.value = moisActuel;
+      } else {
+        listeMoisSelect.value = moisActuel;
+      }
+    }
+
+    // Supprime une entrée
+    function supprimerEntree(mois, index) {
+      if (confirm("Supprimer cette entrée ?")) {
+        donneesParMois[mois].splice(index,1);
+        sauvegarder();
+        rafraichir();
+      }
+    }
+
+    // Affiche le tableau détaillé des entrées pour le mois actif, groupé par catégorie
+    function afficherTableau() {
+      detailsDiv.innerHTML = "";
+      const entrees = donneesParMois[moisActuel] || [];
+
+      // Grouper par catégorie et type
+      const groupes = {};
+      entrees.forEach((entree, idx) => {
+        const cle = entree.type + "||" + entree.categorie;
+        if (!groupes[cle]) groupes[cle] = [];
+        groupes[cle].push({...entree, index: idx});
+      });
+
+      for (const cle in groupes) {
+        const [type, categorie] = cle.split("||");
+        const lignes = groupes[cle];
+        const table = document.createElement("table");
+        const thead = document.createElement("thead");
+        const trHead = document.createElement("tr");
+        ["Date", "Montant (€)", "Action"].forEach(txt => {
+          const th = document.createElement("th");
+          th.textContent = txt;
+          trHead.appendChild(th);
+        });
+        thead.appendChild(trHead);
+        table.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+        let totalCat = 0;
+        lignes.forEach(({date, montant, index}) => {
+          const tr = document.createElement("tr");
+          const tdDate = document.createElement("td");
+          tdDate.textContent = date;
+          const tdMontant = document.createElement("td");
+          tdMontant.textContent = montant.toFixed(2);
+          const tdSuppr = document.createElement("td");
+          const btnSuppr = document.createElement("button");
+          btnSuppr.textContent = "Supprimer";
+          btnSuppr.classList.add("btn-suppr");
+          btnSuppr.onclick = () => supprimerEntree(moisActuel, index);
+          tdSuppr.appendChild(btnSuppr);
+          tr.appendChild(tdDate);
+          tr.appendChild(tdMontant);
+          tr.appendChild(tdSuppr);
+          tbody.appendChild(tr);
+          totalCat += montant;
+        });
+        // Ligne total
+        const trTotal = document.createElement("tr");
+        trTotal.classList.add("total-row");
+        const tdTotalText = document.createElement("td");
+        tdTotalText.textContent = "Total " + categorie;
+        tdTotalText.colSpan = 1;
+        const tdTotalMontant = document.createElement("td");
+        tdTotalMontant.textContent = totalCat.toFixed(2);
+        tdTotalMontant.colSpan = 2;
+        trTotal.appendChild(tdTotalText);
+        trTotal.appendChild(tdTotalMontant);
+        tbody.appendChild(trTotal);
+
+        table.appendChild(tbody);
+
+        // Titre catégorie + type
+        const titre = document.createElement("h3");
+        titre.textContent = `${type.charAt(0).toUpperCase() + type.slice(1)} - ${categorie}`;
+        detailsDiv.appendChild(titre);
+        detailsDiv.appendChild(table);
+      }
+    }
+
+    // Calcule et affiche les totaux pour le mois actuel et l'année
+    function calculerTotaux() {
+      const entrees = donneesParMois[moisActuel] || [];
+      let totalDepenses = 0;
+      let totalRevenus = 0;
+      let totalEpargne = 0;
+      entrees.forEach(entree => {
+        if (entree.type === "depense") totalDepenses += entree.montant;
+        else if (entree.type === "revenu") totalRevenus += entree.montant;
+        else if (entree.type === "epargne") totalEpargne += entree.montant;
+      });
+      totalMoisP.textContent = `Total du mois : Dépenses: ${totalDepenses.toFixed(2)}€, Revenus: ${totalRevenus.toFixed(2)}€, Épargne: ${totalEpargne.toFixed(2)}€`;
+
+      // Totaux année
+      const annee = moisActuel.slice(0,4);
+      let totDepAnnee = 0;
+      let totRevAnnee = 0;
+      let totEparAnnee = 0;
+      for (const mois in donneesParMois) {
+        if (mois.startsWith(annee)) {
+          donneesParMois[mois].forEach(entree => {
+            if (entree.type === "depense") totDepAnnee += entree.montant;
+            else if (entree.type === "revenu") totRevAnnee += entree.montant;
+            else if (entree.type === "epargne") totEparAnnee += entree.montant;
+          });
+        }
+      }
+      totalAnneeP.textContent = `Total de l'année : Dépenses: ${totDepAnnee.toFixed(2)}€, Revenus: ${totRevAnnee.toFixed(2)}€, Épargne: ${totEparAnnee.toFixed(2)}€`;
+    }
+
+    // Affiche le graphique selon le type choisi
+    function afficherGraphique() {
+      if (chart) chart.destroy();
+
+      const entrees = donneesParMois[moisActuel] || [];
+
+      // Regroupement des données par type & catégorie pour graphique bar/line
+      // Ou par catégorie seulement pour camembert
+
+      // Préparation des labels catégories selon tous types
+      let labelsGraph = [];
+      let dataDepenses = {};
+      let dataRevenus = {};
+      let dataEpargne = {};
+
+      entrees.forEach(entree => {
+        const cat = entree.categorie;
+        if (!labelsGraph.includes(cat)) labelsGraph.push(cat);
+
+        if (entree.type === "depense") dataDepenses[cat] = (dataDepenses[cat] || 0) + entree.montant;
+        else if (entree.type === "revenu") dataRevenus[cat] = (dataRevenus[cat] || 0) + entree.montant;
+        else if (entree.type === "epargne") dataEpargne[cat] = (dataEpargne[cat] || 0) + entree.montant;
+      });
+
+      // Générer datasets selon type sélectionné
+      let datasets = [];
+
+      if (typeGraphique === "pie") {
+        // Pie = total par type (depense, revenu, epargne)
+        let totDep = Object.values(dataDepenses).reduce((a,b) => a+b, 0);
+        let totRev = Object.values(dataRevenus).reduce((a,b) => a+b, 0);
+        let totEpar = Object.values(dataEpargne).reduce((a,b) => a+b, 0);
+
+        chart = new Chart(ctx, {
+          type: 'pie',
+          data: {
+            labels: ["Dépenses", "Revenus", "Épargne"],
+            datasets: [{
+              data: [totDep, totRev, totEpar],
+              backgroundColor: ["#e53935", "#43a047", "#fbc02d"],
+              hoverOffset: 30
+            }]
+          },
+          options: {
+            responsive: true,
+            plugins: {
+              legend: { labels: { color: "#e0e0e0" }, position: "bottom" }
+            }
+          }
+        });
+        return;
+      }
+
+      // Bar ou Line, on fait un dataset par type
+      datasets.push({
+        label: "Dépenses",
+        data: labelsGraph.map(cat => dataDepenses[cat] || 0),
+        backgroundColor: "#e53935",
+        borderColor: "#e53935",
+      });
+      datasets.push({
+        label: "Revenus",
+        data: labelsGraph.map(cat => dataRevenus[cat] || 0),
+        backgroundColor: "#43a047",
+        borderColor: "#43a047",
+      });
+      datasets.push({
+        label: "Épargne",
+        data: labelsGraph.map(cat => dataEpargne[cat] || 0),
+        backgroundColor: "#fbc02d",
+        borderColor: "#fbc02d",
+      });
+
+      if (typeGraphique === "bar") {
+        chart = new Chart(ctx, {
+          type: "bar",
+          data: {
+            labels: labelsGraph,
+            datasets: datasets
+          },
+          options: {
+            responsive: true,
+            scales: {
+              y: { 
+                beginAtZero: true, 
+                title: { display: true, text: "Montant (€)" }, 
+                ticks: { color: "#e0e0e0" },
+                grid: { color: "rgba(224,224,224,0.2)" }
+              },
+              x: { 
+                ticks: { color: "#e0e0e0" },
+                grid: { color: "rgba(224,224,224,0.2)" }
+              }
+            },
+            plugins: {
+              legend: { position: "bottom", labels: { color: "#e0e0e0" } },
+              tooltip: { enabled: true }
+            }
+          }
+        });
+      } else if (typeGraphique === "line") {
+        chart = new Chart(ctx, {
+          type: "line",
+          data: {
+            labels: labelsGraph,
+            datasets: datasets.map(ds => ({
+              ...ds,
+              fill: false,
+              borderWidth: 2,
+              pointRadius: 4,
+              tension: 0.3,
+              borderColor: ds.borderColor,
+              backgroundColor: ds.backgroundColor,
+            }))
+          },
+          options: {
+            responsive: true,
+            scales: {
+              y: { 
+                beginAtZero: true, 
+                title: { display: true, text: "Montant (€)" }, 
+                ticks: { color: "#e0e0e0" },
+                grid: { color: "rgba(224,224,224,0.2)" }
+              },
+              x: { 
+                ticks: { color: "#e0e0e0" },
+                grid: { color: "rgba(224,224,224,0.2)" }
+              }
+            },
+            plugins: {
+              legend: { position: "bottom", labels: { color: "#e0e0e0" } },
+              tooltip: { enabled: true }
+            }
+          }
+        });
+      }
+    }
+
+    // Rafraîchit tout l'affichage
+    function rafraichir() {
+      afficherListeMois();
+      afficherTableau();
+      calculerTotaux();
+      afficherGraphique();
+    }
+
+    // Initialisation
+    function init() {
+      charger();
+      changerCategories();
+      dateInput.value = new Date().toISOString().slice(0,10);
+      rafraichir();
+    }
+
+    // Création nouveau mois : crée un mois vide et passe dessus
+    nouveauMoisBtn.addEventListener("click", () => {
+      const now = new Date();
+      let year = now.getFullYear();
+      let month = now.getMonth() + 1;
+      // Si on est déjà sur le mois en cours, passe au mois suivant
+      let nextMonth = new Date(year, month, 1);
+      moisActuel = nextMonth.toISOString().slice(0,7);
+      if (!donneesParMois[moisActuel]) {
+        donneesParMois[moisActuel] = [];
+      }
+      sauvegarder();
+      rafraichir();
+    });
+
+    // Changement de mois sélectionné
+    listeMoisSelect.addEventListener("change", () => {
+      moisActuel = listeMoisSelect.value;
+      sauvegarder();
+      rafraichir();
+    });
+
+    // Changement du type (depense/revenu/epargne)
+    typeSelect.addEventListener("change", changerCategories);
+
+    // Soumission formulaire
+    form.addEventListener("submit", e => {
+      e.preventDefault();
+
+      const date = dateInput.value;
+      const type = typeSelect.value;
+      const categorie = categorieSelect.value;
+      const montant = parseFloat(montantInput.value);
+
+      if (!date || !type || !categorie || isNaN(montant) || montant <= 0) {
+        alert("Veuillez remplir correctement tous les champs.");
+        return;
+      }
+
+      if (!donneesParMois[moisActuel]) donneesParMois[moisActuel] = [];
+
+      donneesParMois[moisActuel].push({date, type, categorie, montant});
+      sauvegarder();
+      rafraichir();
+
+      form.reset();
+      dateInput.value = new Date().toISOString().slice(0,10);
+    });
+
+    // Changement type graphique
+    typeGraphiqueSelect.addEventListener("change", () => {
+      typeGraphique = typeGraphiqueSelect.value;
+      afficherGraphique();
+    });
+
+    // Lancement
+    init();
+
+  </script>
+
+</body>
+</html>
